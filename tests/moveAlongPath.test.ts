@@ -1,4 +1,5 @@
 import RuleRegistry from '@civ-clone/core-rule/RuleRegistry';
+import City from '@civ-clone/core-city/City';
 import CityRegistry from '@civ-clone/core-city/CityRegistry';
 import Player from '@civ-clone/core-player/Player';
 import StrategyNote from '@civ-clone/core-strategy/StrategyNote';
@@ -139,4 +140,37 @@ describe('moveAlongPath', () => {
     expect(notes.getByKey(generateKey(unit)) === undefined).to.be.true;
     expect(unit.active()).to.be.true;
   });
+
+  // A route never passes through another player's city (the path finder routes round one), but it can go stale: a city
+  //  founded on it, or one that changed hands, after it was planned. Taking an empty one on the way would take it
+  //  before a word was said (civ-clone/web-renderer#1804), so the journey ends beside it, as at the end of a route.
+  [
+    ['with moves to spare', 3],
+    ['with its last move', 1],
+  ].forEach(([description, moves]) =>
+    it(`should not take an empty city on its route, ${description}, but end the journey beside it`, async () => {
+      const { world, unit, notes } = await setUp(),
+        rival = new Player(ruleRegistry),
+        // The mountains, next to the city.
+        start = world.get(2, 1),
+        city = new City(rival, world.get(3, 1), 'Halfway', ruleRegistry),
+        path = [world.get(3, 1), world.get(4, 1)];
+
+      cityRegistry.register(city);
+      unit.setTile(start);
+      notes.replace(new StrategyNote(generateKey(unit), path));
+      unit.moves().set(moves as number);
+      roll = 0;
+
+      moveAlongPath(unit, path, notes);
+
+      cityRegistry.unregister(city);
+
+      expect(at(unit.tile())).to.deep.equal([2, 1]);
+      expect(city.player()).to.equal(rival);
+      expect(along(path)).to.deep.equal([]);
+      expect(notes.getByKey(generateKey(unit)) === undefined).to.be.true;
+      expect(unit.active()).to.be.true;
+    })
+  );
 });
