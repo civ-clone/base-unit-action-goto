@@ -8,7 +8,8 @@ import Unit from '@civ-clone/core-unit/Unit';
 //  - `moved`: the unit is on `target`;
 //  - `failed`: it tried and didn't get there (a unit short of the moves a tile costs only gets there by chance, and
 //    loses the rest of its turn either way), so the same step can be tried again next turn;
-//  - `blocked`: nothing can move onto `target` (another player's unit is on it, say), so the route no longer works;
+//  - `blocked`: nothing can move onto `target` (another player's unit is on it, say), or only by taking the city there,
+//    so the route no longer works;
 //  - `halted`: `target` is the last tile and offers more than a move (a Caravan's Help build Wonder, a Diplomat's
 //    actions, an attack, capturing a city), so the unit stops short for its player to choose.
 export type StepResult = 'moved' | 'failed' | 'blocked' | 'halted';
@@ -48,7 +49,10 @@ export const moveOneStep = (
     return 'halted';
   }
 
-  if (!move) {
+  // Nor is a city taken on the way, however the move is chosen: a route never passes through another player's city,
+  //  so one on it now (founded, or changed hands, since it was planned) means the route no longer works. The unit stops
+  //  beside it, as at the end of a route, so it isn't taken before a word is said (civ-clone/web-renderer#1804).
+  if (!move || (!last && move instanceof CaptureCity)) {
     return 'blocked';
   }
 
